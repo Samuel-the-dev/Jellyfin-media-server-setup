@@ -1,0 +1,117 @@
+version: '3.8'
+
+networks:
+  media-network:
+    external: true
+
+services:
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ~/docker-media/config/portainer:/data
+
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    environment:
+      - forceIPv4First=true
+      - PUID=1000
+      - PGID=1000
+      - TZ=<YOUR_TIMEZONE>               # e.g., Europe/London
+    volumes:
+      - ~/docker-media/config/jellyfin:/config
+      - /mnt/storage/media:/media
+    ports:
+      - "8096:8096"
+
+  jellyseerr:
+    image: fallenbagel/jellyseerr:latest
+    container_name: jellyseerr
+    restart: always
+    environment:
+      - forceIpv4First=true
+      - LOG_LEVEL=debug
+      - TZ=<YOUR_TIMEZONE>
+    volumes:
+      - ~/docker-media/config/jellyseerr:/app/config
+    ports:
+      - "5055:5055"
+
+  jackett:
+    image: lscr.io/linuxserver/jackett:latest
+    container_name: jackett
+    restart: always
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=<YOUR_TIMEZONE>
+    volumes:
+      - ~/docker-media/config/jackett:/config
+      - /mnt/storage/downloads:/downloads
+    ports:
+      - "9117:9117"
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    restart: always
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=<YOUR_TIMEZONE>
+    volumes:
+      - ~/docker-media/config/radarr:/config
+      - /mnt/storage/media:/media
+      - /mnt/storage/downloads:/downloads
+    ports:
+      - "7878:7878"
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    restart: always
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=<YOUR_TIMEZONE>
+    volumes:
+      - ~/docker-media/config/sonarr:/config
+      - /mnt/storage/media:/media
+      - /mnt/storage/downloads:/downloads
+    ports:
+      - "8989:8989"
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    restart: always
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=<YOUR_TIMEZONE>
+    volumes:
+      - ~/docker-media/config/qbittorrent:/config
+      - /mnt/storage/downloads:/downloads
+    ports:
+      - "8080:8080"
+      - "6881:6881"
+      - "6881:6881/udp"
+
+  twingate:
+    image: twingate/connector:1
+    container_name: twingate
+    restart: unless-stopped
+    networks:
+      - media-network
+    environment:
+      - TWINGATE_ACCESS_TOKEN=<YOUR_ACCESS_TOKEN>
+      - TWINGATE_REFRESH_TOKEN=<YOUR_REFRESH_TOKEN>
+      - TWINGATE_LOG_LEVEL=info
+      - TWINGATE_NETWORK=<YOUR_TWINGATE_NETWORK>
