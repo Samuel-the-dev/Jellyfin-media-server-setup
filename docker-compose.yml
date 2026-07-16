@@ -1,117 +1,109 @@
-version: '3.8'
-
-networks:
-  media-network:
-    external: true
+version: "3.8"
 
 services:
-  portainer:
-    image: portainer/portainer-ce:latest
-    container_name: portainer
-    restart: unless-stopped
-    ports:
-      - "9000:9000"
-      - "9443:9443"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ~/docker-media/config/portainer:/data
-
+  # ============ MEDIA SERVER ============
   jellyfin:
     image: jellyfin/jellyfin:latest
     container_name: jellyfin
-    restart: unless-stopped
+    network_mode: host
     environment:
-      - forceIPv4First=true
       - PUID=1000
       - PGID=1000
-      - TZ=<YOUR_TIMEZONE>               # e.g., Europe/London
+      - TZ=America/New_York
     volumes:
-      - ~/docker-media/config/jellyfin:/config
+      - /mnt/storage/appdata/jellyfin:/config
       - /mnt/storage/media:/media
-    ports:
-      - "8096:8096"
+    restart: unless-stopped
 
+  # ============ MEDIA REQUEST MANAGEMENT ============
   jellyseerr:
     image: fallenbagel/jellyseerr:latest
     container_name: jellyseerr
-    restart: always
     environment:
-      - forceIpv4First=true
-      - LOG_LEVEL=debug
-      - TZ=<YOUR_TIMEZONE>
-    volumes:
-      - ~/docker-media/config/jellyseerr:/app/config
+      - LOG_LEVEL=info
+      - TZ=America/New_York
     ports:
       - "5055:5055"
-
-  jackett:
-    image: lscr.io/linuxserver/jackett:latest
-    container_name: jackett
-    restart: always
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=<YOUR_TIMEZONE>
     volumes:
-      - ~/docker-media/config/jackett:/config
-      - /mnt/storage/downloads:/downloads
-    ports:
-      - "9117:9117"
+      - /mnt/storage/appdata/jellyseerr:/app/config
+    restart: unless-stopped
 
+  # ============ MOVIE MANAGEMENT ============
   radarr:
     image: lscr.io/linuxserver/radarr:latest
     container_name: radarr
-    restart: always
     environment:
       - PUID=1000
       - PGID=1000
-      - TZ=<YOUR_TIMEZONE>
+      - TZ=America/New_York
     volumes:
-      - ~/docker-media/config/radarr:/config
-      - /mnt/storage/media:/media
-      - /mnt/storage/downloads:/downloads
+      - /mnt/storage/appdata/radarr:/config
+      - /mnt/storage/media/movies:/movies
+      - /mnt/storage/media/downloads:/downloads
     ports:
       - "7878:7878"
+    restart: unless-stopped
 
+  # ============ TV SERIES MANAGEMENT ============
   sonarr:
     image: lscr.io/linuxserver/sonarr:latest
     container_name: sonarr
-    restart: always
     environment:
       - PUID=1000
       - PGID=1000
-      - TZ=<YOUR_TIMEZONE>
+      - TZ=America/New_York
     volumes:
-      - ~/docker-media/config/sonarr:/config
-      - /mnt/storage/media:/media
-      - /mnt/storage/downloads:/downloads
+      - /mnt/storage/appdata/sonarr:/config
+      - /mnt/storage/media/tv:/tv
+      - /mnt/storage/media/downloads:/downloads
     ports:
       - "8989:8989"
+    restart: unless-stopped
 
+  # ============ TORRENT CLIENT ============
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
     container_name: qbittorrent
-    restart: always
     environment:
       - PUID=1000
       - PGID=1000
-      - TZ=<YOUR_TIMEZONE>
+      - TZ=America/New_York
+      - WEBUI_PORT=8080
     volumes:
-      - ~/docker-media/config/qbittorrent:/config
-      - /mnt/storage/downloads:/downloads
+      - /mnt/storage/appdata/qbittorrent:/config
+      - /mnt/storage/media/downloads:/downloads
     ports:
       - "8080:8080"
       - "6881:6881"
       - "6881:6881/udp"
-
-  twingate:
-    image: twingate/connector:1
-    container_name: twingate
     restart: unless-stopped
-    networks:
-      - media-network
+
+  # ============ INDEXER AGGREGATOR ============
+  jackett:
+    image: lscr.io/linuxserver/jackett:latest
+    container_name: jackett
     environment:
-      - TWINGATE_ACCESS_TOKEN=<YOUR_ACCESS_TOKEN>
-      - TWINGATE_REFRESH_TOKEN=<YOUR_REFRESH_TOKEN>
-      - TWINGATE_LOG_LEVEL=info
-      - TWINGATE_NETWORK=<YOUR_TWINGATE_NETWORK>
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/New_York
+    volumes:
+      - /mnt/storage/appdata/jackett:/config
+    ports:
+      - "9117:9117"
+    restart: unless-stopped
+
+  # ============ SECURE REMOTE ACCESS ============
+  twingate-connector:
+    image: twingate/connector:latest
+    container_name: twingate-connector
+    restart: unless-stopped
+    environment:
+      - TWINGATE_NETWORK=your-network-name
+      - TWINGATE_ACCESS_TOKEN=your-access-token
+      - TWINGATE_REFRESH_TOKEN=your-refresh-token
+      - TWINGATE_LABEL_HOSTNAME=media-server
+      - TWINGATE_LOG_LEVEL=3
+    sysctls:
+      - net.ipv4.ping_group_range=0 2147483647
+    cap_add:
+      - NET_ADMIN
